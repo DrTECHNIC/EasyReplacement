@@ -47,8 +47,10 @@ class CipherApp:
         self.set_icon()
         self.cipher = RussianSubstitutionCipher()
         self.substitutions = {}
+        self.substitution_status = tk.StringVar(master=root)
         self.create_widgets()
         self.setup_bindings()
+        self.update_display()
 
     def set_icon(self):
         """Устанавливает иконку приложения из PNG файла."""
@@ -104,14 +106,18 @@ class CipherApp:
         output_frame = ttk.LabelFrame(main_frame, text="Текст для дешифровки:", padding="5")
         output_frame.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         output_frame.grid_columnconfigure(0, weight=1)
-        self.text_output = tk.Text(output_frame, height=20, width=90, wrap=tk.WORD,
+        self.text_output = tk.Text(output_frame, height=20, width=90, wrap=tk.NONE,
                                    font=("Courier", 10), state=tk.DISABLED)
+        horizontal = ttk.Scrollbar(output_frame, orient="horizontal", command=self.text_output.xview)
+        self.text_output.configure(xscrollcommand=horizontal.set)
+        horizontal.pack(side=tk.BOTTOM, fill=tk.X)
         self.text_output.pack(fill=tk.BOTH, expand=True)
 
         # Таблица замен
         substitution_frame = ttk.LabelFrame(main_frame, text="Таблица замен:", padding="5")
         substitution_frame.grid(row=2, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         substitution_frame.grid_columnconfigure(0, weight=1)
+        ttk.Label(substitution_frame, textvariable=self.substitution_status).pack(side=tk.BOTTOM, fill=tk.X)
         self.create_substitution_table(substitution_frame)
 
     def create_substitution_table(self, parent):
@@ -172,28 +178,29 @@ class CipherApp:
             bool: True если ввод корректен, False если нет
         """
         if len(new_value) > 1:
+            self.substitution_status.set("Введите только одну букву.")
             return False
-        if new_value == "":
-            self.remove_substitution(encrypted_letter)
-            return True
-        if new_value.upper() in self.cipher.RUSSIAN_LETTERS:
-            self.update_substitution(encrypted_letter, new_value.upper())
-            return True
-        return False
+        try:
+            self.cipher.set_substitution(self.substitutions, encrypted_letter, new_value)
+        except ValueError as error:
+            self.substitution_status.set(str(error))
+            return False
+        self.substitution_status.set("")
+        # Не изменяем состояние полей ввода внутри Tk-валидации.
+        self.root.after_idle(self.update_display)
+        return True
 
     def setup_bindings(self):
-        """Настраивает обработчики событий для элементов интерфейса."""
-        self.text_input.bind('<KeyRelease>', self.on_text_change)
+        self.text_input.edit_modified(False)
+        self.text_input.bind('<<Modified>>', self.on_text_change)
 
     def on_text_change(self, event=None):
-        """
-        Обрабатывает изменение текста в поле ввода.
-
-        Args:
-            event: Событие изменения текста (необязательный)
-        """
-        encrypted_text = self.text_input.get("1.0", tk.END).strip()
+        if not self.text_input.edit_modified():
+            return
+        self.text_input.edit_modified(False)
+        encrypted_text = self.text_input.get("1.0", "end-1c")
         self.cipher.set_encrypted_text(encrypted_text)
+        self.substitution_status.set("")
         self.update_display()
 
     def update_display(self):
@@ -210,31 +217,4 @@ class CipherApp:
         """Обновляет состояние полей ввода в таблице замен в зависимости от наличия символов в тексте."""
         encrypted_letters_in_text = self.cipher.get_encrypted_letters()
         for letter, entry in self.substitution_entries.items():
-            if letter in encrypted_letters_in_text:
-                entry.config(state=tk.NORMAL)
-            else:
-                entry.config(state=tk.DISABLED)
-                if letter not in self.substitutions:
-                    entry.delete(0, tk.END)
-
-    def update_substitution(self, encrypted, decrypted):
-        """
-        Обновляет подстановку для зашифрованного символа.
-
-        Args:
-            encrypted (str): Зашифрованный символ
-            decrypted (str): Дешифрованный символ
-        """
-        self.substitutions[encrypted] = decrypted
-        self.update_display()
-
-    def remove_substitution(self, encrypted):
-        """
-        Удаляет подстановку для зашифрованного символа.
-
-        Args:
-            encrypted (str): Зашифрованный символ, для которого удаляется подстановка
-        """
-        if encrypted in self.substitutions:
-            del self.substitutions[encrypted]
-            self.update_display()
+            entry.config(state=tk.NORMAL if letter in encrypted_letters_in_text else tk.DISABLED)

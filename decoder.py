@@ -1,123 +1,62 @@
 class RussianSubstitutionCipher:
-    """
-    Класс для дешифровки текста методом простой замены символов.
-    Обеспечивает функциональность для работы с русским алфавитом без букв Ё, Й, Ъ.
-    """
+    """Ручное дешифрование с русским алфавитом без Ё, Й и Ъ."""
 
     def __init__(self):
-        """Инициализирует класс с русским алфавитом без букв Ё, Й, Ъ"""
         self.RUSSIAN_LETTERS = list('АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЫЬЭЮЯ')
         self.encrypted_text = ''
 
     def set_encrypted_text(self, text):
-        """
-        Устанавливает зашифрованный текст для дешифровки.
+        """Убирает исходные разделители; приводит поддерживаемые буквы к верхнему регистру."""
+        self.encrypted_text = ''.join(
+            char.upper() if char.upper() in self.RUSSIAN_LETTERS else char
+            for char in text if not char.isspace()
+        )
 
-        Args:
-            text (str): Зашифрованный текст, который нужно дешифровать
-        """
-        self.encrypted_text = text.upper()
+    def set_substitution(self, substitutions, encrypted, decrypted):
+        """Изменяет подстановку, не допуская конфликтов. Пустое значение удаляет её."""
+        encrypted = encrypted.upper()
+        decrypted = decrypted.upper()
+        if encrypted not in self.RUSSIAN_LETTERS:
+            raise ValueError('Недопустимая зашифрованная буква.')
+        if not decrypted:
+            substitutions.pop(encrypted, None)
+            return
+        if decrypted not in self.RUSSIAN_LETTERS:
+            raise ValueError('Введите одну букву русского алфавита без Ё, Й и Ъ.')
+        for letter, value in substitutions.items():
+            if letter != encrypted and value == decrypted:
+                raise ValueError(f'Буква {decrypted} уже назначена для {letter}.')
+        substitutions[encrypted] = decrypted
 
     def get_text_lines(self):
-        """
-        Разбивает текст на строки по 75 символов для удобного отображения.
-
-        Returns:
-            list: Список строк по 75 символов каждая
-        """
-        if not self.encrypted_text:
-            return []
-        lines = []
-        for i in range(0, len(self.encrypted_text), 75):
-            lines.append(self.encrypted_text[i:i + 75])
-        return lines
+        return [self.encrypted_text[i:i + 75] for i in range(0, len(self.encrypted_text), 75)]
 
     def get_char_groups(self, line):
-        """
-        Разбивает строку на группы по 5 символов для удобного отображения.
-
-        Args:
-            line (str): Строка для разбиения на группы
-
-        Returns:
-            list: Список групп по 5 символов каждая
-        """
-        groups = []
-        for i in range(0, len(line), 5):
-            groups.append(line[i:i + 5])
-        return groups
+        return [line[i:i + 5] for i in range(0, len(line), 5)]
 
     def get_decrypted_char(self, char, substitutions):
-        """
-        Возвращает расшифрованный символ или подчеркивание, если замена не определена.
-
-        Args:
-            char (str): Символ для дешифровки
-            substitutions (dict): Словарь подстановок символов
-
-        Returns:
-            str: Расшифрованный символ или '_', если замена не определена
-        """
-        if char == ' ':
-            return ' '
-        return substitutions.get(char.upper(), '_')
+        letter = char.upper()
+        if letter not in self.RUSSIAN_LETTERS:
+            return char
+        return substitutions.get(letter, '_')
 
     def get_original_char(self, char, substitutions):
-        """
-        Возвращает оригинальный символ или пробел для уже расшифрованных символов.
-
-        Args:
-            char (str): Символ для проверки
-            substitutions (dict): Словарь подстановок символов
-
-        Returns:
-            str: Оригинальный символ или пробел, если символ уже расшифрован
-        """
-        if char == ' ':
-            return ' '
         return ' ' if char.upper() in substitutions else char
 
     def get_encrypted_letters(self):
-        """
-        Извлекает уникальные зашифрованные буквы из текста.
-
-        Returns:
-            list: Отсортированный список уникальных букв, присутствующих в тексте
-        """
-        letters = set()
-        for char in self.encrypted_text:
-            if char in self.RUSSIAN_LETTERS:
-                letters.add(char)
-        return sorted(list(letters))
+        return sorted(set(self.encrypted_text).intersection(self.RUSSIAN_LETTERS))
 
     def get_decrypted_display(self, substitutions):
-        """
-        Формирует отформатированное отображение дешифрованного текста.
-
-        Args:
-            substitutions (dict): Словарь подстановок символов
-
-        Returns:
-            str: Отформатированный текст с дешифрованными и оригинальными символами
-        """
+        """Формирует пары строк с результатом дешифрования и ещё не заменёнными символами."""
         lines = self.get_text_lines()
         if not lines:
             return "Введите зашифрованный текст для отображения"
         result = []
         for line in lines:
             groups = self.get_char_groups(line)
-
-            # Строка с расшифрованными символами
-            decrypted_line = []
-            for group in groups:
-                decrypted_group = ''.join([self.get_decrypted_char(char, substitutions) for char in group])
-                decrypted_line.append(decrypted_group)
-            result.append(' '.join(decrypted_line))
-
-            # Строка с оригинальными символами
-            original_line = []
-            for group in groups:
-                original_group = ''.join([self.get_original_char(char, substitutions) for char in group])
-                original_line.append(original_group)
-            result.append(' '.join(original_line))
+            decrypted_line = [''.join(self.get_decrypted_char(char, substitutions) for char in group)
+                              for group in groups]
+            original_line = [''.join(self.get_original_char(char, substitutions) for char in group)
+                             for group in groups]
+            result.extend((' '.join(decrypted_line), ' '.join(original_line)))
         return '\n'.join(result)

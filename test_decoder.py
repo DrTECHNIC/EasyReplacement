@@ -70,3 +70,12 @@ def test_assignment_files(cipher):
     assert len(formatted.split('\n')) == 28
     cipher.set_encrypted_text((root / 'Задание без пробелов.txt').read_text(encoding='utf-8'))
     assert cipher.get_decrypted_display({'У': 'А'}) == formatted
+
+
+def test_decrypted_text(cipher):
+    cipher.set_encrypted_text('АБВГД ЕЖЗИК\n' + 'А' * 66)
+    assert cipher.get_decrypted_text({'А': 'О'}) == (
+        'О____ _____ ' + ' '.join(['ООООО'] * 13) + '\nО'
+    )
+    cipher.set_encrypted_text('')
+    assert cipher.get_decrypted_text({}) == ''

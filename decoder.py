@@ -46,6 +46,14 @@ class RussianSubstitutionCipher:
     def get_encrypted_letters(self):
         return sorted(set(self.encrypted_text).intersection(self.RUSSIAN_LETTERS))
 
+    def get_decrypted_text(self, substitutions):
+        """Возвращает результат с группировкой, без вспомогательных строк."""
+        return "\n".join(
+            " ".join("".join(self.get_decrypted_char(char, substitutions) for char in group)
+                     for group in self.get_char_groups(line))
+            for line in self.get_text_lines()
+        )
+
     def get_decrypted_display(self, substitutions):
         """Формирует пары строк с результатом дешифрования и ещё не заменёнными символами."""
         lines = self.get_text_lines()

@@ -1,0 +1,23 @@
+# Python and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# PyInstaller artifacts
+/build/
+/dist/
+/build_temp/
+/*.spec
+/cipher_tool
+/cipher_tool.exe
+
+# Local updates
+/apply_easyreplacement_stage*_main.py

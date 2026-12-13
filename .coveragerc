@@ -1,0 +1,17 @@
+[run]
+branch = True
+source = .
+omit =
+    test_*.py
+    apply_*_main.py
+    */.venv/*
+    */venv/*
+
+[report]
+include =
+    build.py
+    decoder.py
+    interface.py
+    main.py
+show_missing = True
+precision = 2

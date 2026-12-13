@@ -79,3 +79,14 @@ def test_decrypted_text(cipher):
     )
     cipher.set_encrypted_text('')
     assert cipher.get_decrypted_text({}) == ''
+
+
+def test_complete_key(cipher):
+    alphabet = ''.join(cipher.RUSSIAN_LETTERS)
+    substitutions = {}
+    for encrypted, decrypted in zip(alphabet, alphabet[::-1]):
+        cipher.set_substitution(substitutions, encrypted, decrypted)
+    cipher.set_encrypted_text(alphabet)
+    assert cipher.get_decrypted_text(substitutions).replace(' ', '') == alphabet[::-1]
+    assert len(set(substitutions.values())) == 30
+    assert not cipher.get_decrypted_display(substitutions).split('\n')[1].strip()

@@ -6,17 +6,22 @@ from interface import CipherApp
 
 
 @pytest.fixture
-def app():
+def root():
     try:
         root = tk.Tk()
     except tk.TclError as error:
         pytest.skip(f'Недоступен графический дисплей: {error}')
     try:
-        application = CipherApp(root)
-        root.update()
-        yield application
+        yield root
     finally:
         root.destroy()
+
+
+@pytest.fixture
+def app(root):
+    application = CipherApp(root)
+    root.update()
+    return application
 
 
 def test_text_modifications(app):
@@ -133,3 +138,73 @@ def test_resize_and_scroll(app):
     app.substitution_entries['А'].insert(0, 'О')
     app.root.update()
     assert app.text_output.yview()[0] == pytest.approx(before, abs=0.05)
+
+
+def test_invalid_entry_preserves_key(app):
+    app.text_input.insert('1.0', 'АБ')
+    app.root.update()
+    entry = app.substitution_entries['А']
+    entry.insert(0, 'ОЕ')
+    assert entry.get() == ''
+    assert 'одну букву' in app.substitution_status.get()
+    entry.insert(0, 'Ё')
+    assert entry.get() == ''
+    assert app.substitutions == {}
+    entry.insert(0, 'О')
+    app.root.update()
+    entry.insert(1, 'Е')
+    assert entry.get() == 'О'
+    assert app.substitutions == {'А': 'О'}
+    assert app.text_output.get('1.0', 'end-1c') == 'О_\n Б'
+
+
+def test_substitution_restored_when_letter_returns(app):
+    app.text_input.insert('1.0', 'АБ')
+    app.root.update()
+    entry = app.substitution_entries['Б']
+    entry.insert(0, 'Е')
+    app.root.update()
+    app.text_input.delete('1.0', tk.END)
+    app.text_input.insert('1.0', 'А')
+    app.root.update()
+    assert entry.instate(['disabled'])
+    app.text_input.insert(tk.END, 'Б')
+    app.root.update()
+    assert entry.instate(['!disabled'])
+    assert entry.get() == 'Е'
+    assert app.text_output.get('1.0', 'end-1c') == '_Е\nА '
+
+
+def test_icon_loading(app, tmp_path, monkeypatch, capsys):
+    import interface
+
+    icon_path = tmp_path / 'icon.png'
+    icon = tk.PhotoImage(master=app.root, width=2, height=2)
+    icon.put('#345678', to=(0, 0, 2, 2))
+    icon.write(str(icon_path), format='png')
+    monkeypatch.setattr(interface, 'resource_path', lambda path: str(icon_path))
+    app.set_icon()
+    assert app.app_icon.width() == 2
+    assert app.app_icon.height() == 2
+    previous = app.app_icon
+    icon_path.write_bytes(b'not a PNG')
+    app.set_icon()
+    assert app.app_icon is previous
+    assert 'Не удалось загрузить иконку' in capsys.readouterr().err
+
+
+def test_application_entry_point(root, monkeypatch):
+    import runpy
+    from pathlib import Path
+
+    # Реальное окно закрывается после запуска цикла событий.
+    opened = []
+
+    def close_window():
+        opened.append(root.title())
+        root.quit()
+
+    monkeypatch.setattr(tk, 'Tk', lambda: root)
+    root.after_idle(close_window)
+    runpy.run_path(str(Path(__file__).with_name('main.py')), run_name='__main__')
+    assert opened == ['Дешифровка текста методом простой замены']
